@@ -1,0 +1,45 @@
+RECHNUNG / INVOICE
+
+Rechnungsnummer: AWS-DE-2026-03-88412
+Rechnungsdatum: 01.03.2026
+Abrechnungszeitraum: 01.02.2026 - 28.02.2026
+
+Von:
+Amazon Web Services EMEA SARL
+38 Avenue John F. Kennedy
+L-1855 Luxembourg
+USt-IdNr.: LU26375245
+
+An:
+Vitalij Bojatschkin (Einzelunternehmen)
+Musterstraße 1
+12345 Musterstadt
+
+Leistungsübersicht AWS Cloud Services:
+-------------------------------------------------------
+Pos. 1 - Amazon EC2 (t3.medium, eu-central-1)
+         744 Stunden à 0,0532 USD                      39,58 EUR
+
+Pos. 2 - Amazon S3 Storage (Standard)
+         850 GB à 0,023 USD/GB                         19,55 EUR
+
+Pos. 3 - AWS Lambda Invocations
+         8.200.000 Requests                            16,40 EUR
+
+Pos. 4 - Amazon Bedrock API Calls
+         Nova Micro: 2.400.000 Input Tokens             2,88 EUR
+         Nova Micro: 890.000 Output Tokens              4,45 EUR
+
+Pos. 5 - Amazon CloudFront
+         Transfer Out 120 GB                            9,60 EUR
+
+Pos. 6 - AWS Support (Developer Plan)
+         Monatspauschale                               29,00 EUR
+-------------------------------------------------------
+Nettobetrag (USD 127.82):                            121,46 EUR
+Umsatzsteuer 0% (Reverse Charge §13b UStG):           0,00 EUR
+-------------------------------------------------------
+Rechnungsbetrag (Brutto):                            121,46 EUR
+
+Hinweis: Umsatzsteuer gem. §13b UStG (Reverse-Charge-Verfahren)
+Zahlungsweise: Kreditkarte (automatisch belastet)

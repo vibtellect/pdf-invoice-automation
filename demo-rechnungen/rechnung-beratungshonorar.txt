@@ -1,0 +1,39 @@
+RECHNUNG
+
+Rechnungsnummer: 2026-0342
+Rechnungsdatum: 05.03.2026
+Leistungszeitraum: Februar 2026
+
+Von:
+Strategieberatung Müller & Partner GbR
+Maximilianstraße 12
+80539 München
+USt-IdNr.: DE298765432
+
+An:
+Metallwerk Brandt GmbH
+Industriestraße 55
+33602 Bielefeld
+
+Leistungsbeschreibung:
+-------------------------------------------------------
+Pos. 1 - Strategieberatung Digital Transformation
+         20 Beraterstunden à 280,00 EUR              5.600,00 EUR
+
+Pos. 2 - Workshopleitung (2 Tage, 14.02. + 15.02.)
+         Tageshonorar 2 x 1.400,00 EUR               2.800,00 EUR
+
+Pos. 3 - Reisekosten (Fahrt + Übernachtung)
+         Pauschale                                     485,00 EUR
+
+Pos. 4 - Erstellung Abschlussbericht (12 Seiten)
+         Pauschalhonorar                             1.200,00 EUR
+-------------------------------------------------------
+Nettobetrag:                                        10.085,00 EUR
+Umsatzsteuer 19%:                                    1.916,15 EUR
+-------------------------------------------------------
+Rechnungsbetrag (Brutto):                           12.001,15 EUR
+
+Zahlungsziel: 14 Tage netto (bis 19.03.2026)
+IBAN: DE82 7004 0048 0950 0123 01
+BIC: COBADEFFXXX

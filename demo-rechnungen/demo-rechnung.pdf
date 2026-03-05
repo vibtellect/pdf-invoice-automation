@@ -1,0 +1,42 @@
+%PDF-1.1
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 180 >>
+stream
+BT
+/F1 16 Tf
+50 740 Td
+(Demo Rechnung RE-2026-001) Tj
+0 -24 Td
+(Lieferant: Muster GmbH) Tj
+0 -24 Td
+(Datum: 2026-02-15) Tj
+0 -24 Td
+(Netto 2000.00 EUR | MwSt 380.00 EUR | Brutto 2380.00 EUR) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000010 00000 n 
+0000000063 00000 n 
+0000000120 00000 n 
+0000000246 00000 n 
+0000000477 00000 n 
+trailer
+<< /Root 1 0 R /Size 6 >>
+startxref
+547
+%%EOF

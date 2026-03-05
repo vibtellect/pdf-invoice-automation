@@ -1,0 +1,253 @@
+name: CI - Smoke Tests & Validation
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  schedule:
+    # Täglich um 09:00 UTC (11:00 Berlin Zeit)
+    - cron: '0 9 * * *'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    name: Validate Repository
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check file structure
+        run: |
+          echo "Checking required files..."
+          [ -f "README.md" ] || exit 1
+          [ -f "LICENSE" ] || exit 1
+          [ -f ".env.example" ] || exit 1
+          [ -f "Makefile" ] || exit 1
+          [ -f "docker-compose.yml" ] || exit 1
+          [ -f "iam/n8n-automation-policy.json" ] || exit 1
+          [ -f "workflows/pdf-invoice-processing.json" ] || exit 1
+          [ -f "prompts/invoice-parser-prompt.txt" ] || exit 1
+          echo "✅ All required files present"
+
+      - name: Validate JSON files
+        run: |
+          echo "Validating IAM policy JSON..."
+          python3 -m json.tool iam/n8n-automation-policy.json > /dev/null || exit 1
+          echo "✅ IAM policy JSON valid"
+
+          echo "Validating workflow JSON..."
+          python3 -m json.tool workflows/pdf-invoice-processing.json > /dev/null || exit 1
+          echo "✅ Workflow JSON valid"
+
+      - name: Check .env.example for required keys
+        run: |
+          echo "Checking .env.example..."
+          grep -q "AWS_ACCESS_KEY_ID" .env.example || exit 1
+          grep -q "AWS_SECRET_ACCESS_KEY" .env.example || exit 1
+          grep -q "AWS_REGION" .env.example || exit 1
+          echo "✅ .env.example has required AWS keys"
+
+      - name: Verify .gitignore security
+        run: |
+          echo "Checking .gitignore protections..."
+          grep -q "^\.env$" .gitignore || exit 1
+          grep -q "node_modules" .gitignore || exit 1
+          echo "✅ .gitignore has security rules"
+
+      - name: Lint Markdown
+        uses: nosborn/github-action-markdown-cli@v3.3.0
+        with:
+          files: README.md CONTRIBUTING.md SECURITY.md demo-rechnungen/README.md
+          config_file: .markdownlint.json
+
+      - name: Check LICENSE
+        run: |
+          echo "Verifying LICENSE..."
+          grep -q "MIT License" LICENSE || exit 1
+          grep -q "2026 Vitalij Bojatschkin" LICENSE || exit 1
+          echo "✅ LICENSE is MIT and properly attributed"
+
+  docker-lint:
+    runs-on: ubuntu-latest
+    name: Docker Compose Validation
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Validate docker-compose.yml
+        run: |
+          docker compose config > /dev/null || exit 1
+          echo "✅ docker-compose.yml is valid"
+
+      - name: Check Docker image tags
+        run: |
+          echo "Checking Docker image versions..."
+          grep -q "n8nio/n8n:1.76" docker-compose.yml || echo "⚠️  Consider updating n8n version"
+          echo "✅ Docker images specified"
+
+  security:
+    runs-on: ubuntu-latest
+    name: Security Checks
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check for hardcoded secrets
+        run: |
+          echo "Scanning for hardcoded secrets..."
+          ! grep -rE "AKIA[0-9A-Z]{16}" . --exclude-dir=.git || exit 1
+          ! grep -rE "aws_secret_access_key\s*=" . --exclude-dir=.git || exit 1
+          ! grep -rE "password.*=.*['\"]" . --exclude-dir=.git || exit 1
+          echo "✅ No hardcoded secrets detected"
+
+      - name: Verify .env exclusion
+        run: |
+          echo "Verifying .env is in .gitignore..."
+          [ ! -f ".env" ] || (echo "ERROR: .env should not be committed"; exit 1)
+          grep -q "^\.env$" .gitignore || (echo "ERROR: .env not in .gitignore"; exit 1)
+          echo "✅ .env properly excluded from git"
+
+  workflow-schema:
+    runs-on: ubuntu-latest
+    name: Validate n8n Workflow Schema
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check workflow structure
+        run: |
+          echo "Validating n8n workflow structure..."
+
+          # Check that workflow is valid JSON
+          python3 -c "import json; json.load(open('workflows/pdf-invoice-processing.json'))" || exit 1
+
+          # Check for webhook node
+          grep -q "webhook" workflows/pdf-invoice-processing.json || \
+            (echo "WARN: No webhook node found in workflow"; exit 0)
+
+          # Check that workflow has nodes
+          python3 -c "
+          import json
+          workflow = json.load(open('workflows/pdf-invoice-processing.json'))
+          nodes = workflow.get('nodes', [])
+          if len(nodes) < 2:
+              print('ERROR: Workflow should have at least 2 nodes')
+              exit(1)
+          print(f'✅ Workflow has {len(nodes)} nodes')
+          " || exit 1
+
+  policy-compliance:
+    runs-on: ubuntu-latest
+    name: IAM Policy Compliance Check
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Validate IAM policy structure
+        run: |
+          python3 << 'EOF'
+          import json
+
+          with open('iam/n8n-automation-policy.json') as f:
+              policy = json.load(f)
+
+          # Check required fields
+          assert 'Version' in policy, "Missing Version field"
+          assert 'Statement' in policy, "Missing Statement field"
+
+          statements = policy['Statement']
+          has_bedrock = False
+          has_textract = False
+          has_deny = False
+
+          for stmt in statements:
+              if 'bedrock' in str(stmt.get('Action', [])).lower():
+                  has_bedrock = True
+              if 'textract' in str(stmt.get('Action', [])).lower():
+                  has_textract = True
+              if stmt.get('Effect') == 'Deny':
+                  has_deny = True
+
+          assert has_bedrock, "Missing Bedrock permissions"
+          assert has_textract, "Missing Textract permissions"
+          assert has_deny, "Missing deny-list for security"
+
+          print("✅ IAM policy has all required components")
+          EOF
+
+  prompt-validation:
+    runs-on: ubuntu-latest
+    name: Validate Prompt Structure
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check prompt format
+        run: |
+          echo "Validating invoice parser prompt..."
+
+          # Check prompt contains required instructions
+          grep -q "EXTRAHIERE FOLGENDE FELDER" prompts/invoice-parser-prompt.txt || exit 1
+          grep -q "rechnungsnummer" prompts/invoice-parser-prompt.txt || exit 1
+          grep -q "BEISPIEL-OUTPUT" prompts/invoice-parser-prompt.txt || exit 1
+
+          echo "✅ Prompt has required structure"
+
+  demo-files:
+    runs-on: ubuntu-latest
+    name: Check Demo Files Exist
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Verify demo files
+        run: |
+          echo "Checking demo invoice files..."
+
+          [ -f "demo-rechnungen/rechnung-it-dienstleistung.pdf" ] || exit 1
+          [ -f "demo-rechnungen/rechnung-bueroausstattung.pdf" ] || exit 1
+          [ -f "demo-rechnungen/rechnung-saas-lizenz.pdf" ] || exit 1
+
+          echo "✅ All demo invoices present"
+
+          echo "Checking file sizes..."
+          du -h demo-rechnungen/*.pdf
+
+          # Check files aren't empty
+          [ -s "demo-rechnungen/rechnung-it-dienstleistung.pdf" ] || exit 1
+          [ -s "demo-rechnungen/rechnung-bueroausstattung.pdf" ] || exit 1
+          [ -s "demo-rechnungen/rechnung-saas-lizenz.pdf" ] || exit 1
+
+          echo "✅ All demo invoices have content"
+
+  summary:
+    runs-on: ubuntu-latest
+    name: CI Summary
+    needs: [validate, docker-lint, security, workflow-schema, policy-compliance, prompt-validation, demo-files]
+    if: always()
+
+    steps:
+      - name: Check CI Status
+        run: |
+          echo "CI Pipeline Summary"
+          echo "==================="
+          if [ "${{ needs.validate.result }}" != "success" ]; then echo "❌ Validation failed"; exit 1; fi
+          if [ "${{ needs.docker-lint.result }}" != "success" ]; then echo "❌ Docker lint failed"; exit 1; fi
+          if [ "${{ needs.security.result }}" != "success" ]; then echo "❌ Security checks failed"; exit 1; fi
+          if [ "${{ needs.workflow-schema.result }}" != "success" ]; then echo "❌ Workflow validation failed"; exit 1; fi
+          if [ "${{ needs.policy-compliance.result }}" != "success" ]; then echo "❌ IAM policy check failed"; exit 1; fi
+          if [ "${{ needs.prompt-validation.result }}" != "success" ]; then echo "❌ Prompt validation failed"; exit 1; fi
+          if [ "${{ needs.demo-files.result }}" != "success" ]; then echo "❌ Demo files check failed"; exit 1; fi
+
+          echo "✅ All CI checks passed!"

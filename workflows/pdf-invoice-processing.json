@@ -1,0 +1,161 @@
+{
+  "name": "PDF Rechnungsverarbeitung",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "invoice-processing",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "operation": "upload",
+        "bucketName": "={{ $env.S3_BUCKET || 'pdf-invoice-demo-' + $now.format('YYYYMMDD') }}",
+        "key": "={{ 'uploads/' + $now.format('YYYYMMDDHHmmss') + '-' + $binary.data.fileName }}",
+        "binaryData": true,
+        "binaryPropertyName": "data"
+      },
+      "id": "s3-upload",
+      "name": "S3 Upload",
+      "type": "n8n-nodes-base.awsS3",
+      "typeVersion": 2,
+      "position": [450, 300],
+      "credentials": {
+        "aws": {
+          "id": "aws-credentials",
+          "name": "AWS Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "analyzeDocument",
+        "bucket": "={{ $json.bucketName }}",
+        "key": "={{ $json.key }}",
+        "featureTypes": ["TABLES", "FORMS"]
+      },
+      "id": "textract",
+      "name": "AWS Textract",
+      "type": "n8n-nodes-base.awsTextract",
+      "typeVersion": 1,
+      "position": [650, 300],
+      "credentials": {
+        "aws": {
+          "id": "aws-credentials",
+          "name": "AWS Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 3,
+        "unit": "seconds"
+      },
+      "id": "wait",
+      "name": "Wait 3s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [850, 300],
+      "webhookId": "wait-textract"
+    },
+    {
+      "parameters": {
+        "operation": "getResult",
+        "jobId": "={{ $json.JobId }}"
+      },
+      "id": "textract-result",
+      "name": "Textract Get Result",
+      "type": "n8n-nodes-base.awsTextract",
+      "typeVersion": 1,
+      "position": [1050, 300],
+      "credentials": {
+        "aws": {
+          "id": "aws-credentials",
+          "name": "AWS Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Konvertiere Textract Blocks zu Plain Text\nconst blocks = $json.Blocks || [];\nconst lines = blocks\n  .filter(b => b.BlockType === 'LINE')\n  .map(b => b.Text)\n  .join('\\n');\n\nreturn [{\n  extractedText: lines,\n  pageCount: blocks.filter(b => b.BlockType === 'PAGE').length\n}];"
+      },
+      "id": "extract-text",
+      "name": "Extract Text",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1250, 300]
+    },
+    {
+      "parameters": {
+        "model": "amazon.nova-micro-v1:0",
+        "options": {
+          "systemPrompt": "Du bist ein Rechnungs-Parser. Extrahiere aus dem OCR-Text diese Felder als JSON: rechnungsnummer, datum, lieferant, positionen (array mit bezeichnung, menge, einzelpreis, gesamtpreis), nettosumme, mwst, bruttosumme. Antworte NUR mit validem JSON."
+        },
+        "messages": {
+          "message": [
+            {
+              "role": "user",
+              "content": "=OCR-TEXT:\\n{{ $json.extractedText }}"
+            }
+          ]
+        }
+      },
+      "id": "bedrock",
+      "name": "AWS Bedrock",
+      "type": "n8n-nodes-base.awsBedrock",
+      "typeVersion": 1,
+      "position": [1450, 300],
+      "credentials": {
+        "aws": {
+          "id": "aws-credentials",
+          "name": "AWS Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "respond",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [1650, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [[{ "node": "S3 Upload", "type": "main", "index": 0 }]]
+    },
+    "S3 Upload": {
+      "main": [[{ "node": "AWS Textract", "type": "main", "index": 0 }]]
+    },
+    "AWS Textract": {
+      "main": [[{ "node": "Wait 3s", "type": "main", "index": 0 }]]
+    },
+    "Wait 3s": {
+      "main": [[{ "node": "Textract Get Result", "type": "main", "index": 0 }]]
+    },
+    "Textract Get Result": {
+      "main": [[{ "node": "Extract Text", "type": "main", "index": 0 }]]
+    },
+    "Extract Text": {
+      "main": [[{ "node": "AWS Bedrock", "type": "main", "index": 0 }]]
+    },
+    "AWS Bedrock": {
+      "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "tags": ["demo", "pdf", "invoice", "aws"]
+}
